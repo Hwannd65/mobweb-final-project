@@ -1,0 +1,6 @@
+서비스 URL: https://hwannd65fin.pythonanywhere.com/
+소스코드 GitHub: https://github.com/Hwannd65/mobweb-final-project
+채점용 로그인: https://hwannd65fin.pythonanywhere.com/admin/login/?next=/
+채점용 아이디: studyroom_grader
+채점용 비밀번호: qewr1324
+조회 범위: Django의 사진 목록·상세와 Android의 사진·분실물 기록
