@@ -7,7 +7,7 @@
 기말 폴더에서 터미널을 열고 실행한다. 예시는 Python 3.13 기준이다.
 
 ```sh
-cd PhotoBlogServer
+cd Service_System
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
@@ -40,7 +40,7 @@ python manage.py runserver 127.0.0.1:8000
 새 터미널의 기말 폴더에서 실행한다. 공통평가 02의 기존 YOLOv5 가상 환경이 있으면 그 환경의 Python으로 실행할 수 있다.
 
 ```sh
-cd YOLOv5
+cd Edge_System
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.lock.txt
@@ -64,13 +64,13 @@ python detect.py --source 1 --weights yolov5s.pt --device cpu \
 
 ## 3. Android
 
-Android Studio에서 `PhotoViewer`를 열고 에뮬레이터에 실행한다. Android SDK 37과 JDK 25를 사용한다. 기본 서버는 호스트 Django의 에뮬레이터 주소인 `http://10.0.2.2:8000`이다. 로컬 네트워크 권한이 표시되면 허용한다. 관리자의 **사진** 탭에서 기존 게시물 목록을 볼 수 있다. 목록의 사진을 누르면 게시물 ID와 이미지가 상세에 표시된다.
+Android Studio에서 `Client_System` 폴더를 열고 에뮬레이터에 실행한다. Android SDK 37과 JDK 25를 사용한다. 기본 서버는 호스트 Django의 에뮬레이터 주소인 `http://10.0.2.2:8000`이다. 로컬 네트워크 권한이 표시되면 허용한다. 관리자의 **사진** 탭에서 기존 게시물 목록을 볼 수 있다. 목록의 사진을 누르면 게시물 ID와 이미지가 상세에 표시된다.
 
 물리 기기를 USB로 연결한 경우 `adb reverse tcp:8000 tcp:8000`을 실행하고 `./gradlew :app:assembleDebug -PphotoBlogUrl=http://127.0.0.1:8000`으로 빌드한 APK를 사용한다. 기말 Django를 클라우드에 배포한 뒤에는 `-PphotoBlogUrl=https://<기말 서버>`를 빌드에 전달하고 Edge에도 같은 HTTPS 서버를 지정한다. Django의 `private_media/`는 웹 서버의 공개 정적 파일 매핑에서 제외한다.
 
 ## 구현 2단계 · Django 예약과 판정
 
-`PhotoBlogServer`에서 `python manage.py migrate`를 실행한다. 운영 시 외부 예약 서비스나 건물 키오스크에서 예약을 접수한다고 가정한다. 시연에서는 Django 관리자 화면의 **Reservations**에서 예약자와 시작·종료 시각을 등록한다. 강의 시연의 반복 간격은 서버 실행 전에 `STUDYROOM_ALERT_REPEAT_SECONDS=10`으로 지정한다. 기본 간격은 600초다.
+`Service_System`에서 `python manage.py migrate`를 실행한다. 운영 시 외부 예약 서비스나 건물 키오스크에서 예약을 접수한다고 가정한다. 시연에서는 Django 관리자 화면의 **Reservations**에서 예약자와 시작·종료 시각을 등록한다. 강의 시연의 반복 간격은 서버 실행 전에 `STUDYROOM_ALERT_REPEAT_SECONDS=10`으로 지정한다. 기본 간격은 600초다.
 
 - Edge 토큰으로 `POST /api/edge/samples/`에 `sample_id`, `captured_at`, `frame_ok`, `person_detected`, `bag_detected`를 JSON으로 보낸다. ID는 룸의 이전 ID보다 커야 하고 재시도는 원래 ID와 촬영 시각을 사용한다. 촬영 실패에는 검출값과 `captured_at`을 `null`로 보내고 `observed_at`에 실패 확인 시각을 보낸다. 시각에는 시간대 정보를 넣는다. 응답의 `result`는 `processed`, `duplicate`, `ignored` 중 하나다.
 - `photo_request`가 있으면 요청의 `sample_id`에 해당하는 JPEG를 `photo_request_id`와 함께 `POST /api_root/Post/`에 multipart로 보낸다. 제목·본문을 생략하면 Django가 요청 사유와 표본 ID를 사용한다. 성공은 201, 저장된 요청의 재시도는 같은 게시물 ID와 200, 미완료 요청이 만료된 경우 410이다. 로컬의 1단계 시연에서는 기존 ID 없는 게시 방식도 사용할 수 있다. 승인된 사진만 받는 경로를 로컬에서 검증하려면 `STUDYROOM_ALLOW_UNREQUESTED_PHOTOS=0`으로 실행한다. 운영 설정에서는 승인 ID가 기본으로 필요하다.
@@ -90,7 +90,7 @@ STUDYROOM_ALLOW_UNREQUESTED_PHOTOS=0 STUDYROOM_ALERT_REPEAT_SECONDS=10 \
 iPhone을 Mac의 연속성 카메라로 연결하고, YOLOv5 가상 환경을 활성화한 터미널에서 실행한다. 이전 확인에서 이 Mac의 iPhone은 카메라 번호 `1`이었다. 미리보기를 보려면 `--view-img`를 붙인다. 종료는 `Ctrl+C`를 사용한다.
 
 ```sh
-cd YOLOv5
+cd Edge_System
 export YOLO_USERNAME=studyroom_edge
 python detect.py --study-room --source 1 --weights yolov5s.pt --device cpu \
   --server-url http://127.0.0.1:8000

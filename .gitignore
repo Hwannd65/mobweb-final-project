@@ -19,10 +19,10 @@ __pycache__/
 *.aab
 
 # Retain the application placeholder, but keep captured photos local.
-/PhotoBlogServer/private_media/*
-!/PhotoBlogServer/private_media/images/
-/PhotoBlogServer/private_media/images/*
-!/PhotoBlogServer/private_media/images/default_error.png
+/Service_System/private_media/*
+!/Service_System/private_media/images/
+/Service_System/private_media/images/*
+!/Service_System/private_media/images/default_error.png
 
 # Keep submission documents, recordings, and evaluator access details separate.
 /*.pptx
