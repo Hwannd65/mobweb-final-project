@@ -1,65 +1,55 @@
-h1 a {
-    color: #FCA205;
-    font-family: 'Lobster';
+:root {
+    color-scheme: light dark;
+    font-family: system-ui, -apple-system, sans-serif;
+    line-height: 1.5;
+    color: CanvasText;
+    background: Canvas;
 }
 
-body {
-    padding-left: 15px;
-}
+body { margin: 0; }
 
 .page-header {
-    background-color: #ff9400;
-    margin-top: 0;
-    margin-left: -15px;
-    padding: 20px 20px 20px 40px;
+    padding: 1rem max(1rem, calc((100% - 68rem) / 2));
+    border-bottom: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
+    font-size: 1.25rem;
+    font-weight: 650;
 }
 
-.page-header h1,
-.page-header h1 a,
-.page-header h1 a:visited,
-.page-header h1 a:active {
-    color: #ffffff;
-    font-size: 36pt;
-    text-decoration: none;
+a { color: inherit; }
+
+.page-header a, .post a { text-decoration: none; }
+
+.page-header a:hover, .post a:hover h2 { text-decoration: underline; }
+
+.content { max-width: 68rem; margin: auto; padding: 1.25rem 1rem; }
+
+.date-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+    margin-bottom: 1.25rem;
 }
 
-.content {
-    margin-left: 40px;
+button, input, textarea {
+    font: inherit;
+    padding: .3rem .55rem;
 }
 
-h1, h2, h3, h4 {
-    font-family: 'Lobster', cursive;
-}
-
-.date {
-    color: #828282;
-}
-
-.save {
-    float: right;
-}
-
-.post-form textarea, .post-form input {
-    width: 100%;
-}
-
-.top-menu, .top-menu:hover, .top-menu:visited {
-    color: #ffffff;
-    float: right;
-    font-size: 26pt;
-    margin-right: 20px;
+.photos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
 }
 
 .post {
-    margin-bottom: 70px;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, CanvasText 22%, Canvas);
+    border-radius: .75rem;
 }
 
-.post h1 a, .post h1 a:visited {
-    color: #000000;
-}
-
-.intruder-image-list {
-    width: 100%;
-    max-width: 600px;
-    height: auto;
-}
+.post h1, .post h2, .post p { margin: 0 0 .5rem; }
+.post h2 { font-size: 1.05rem; }
+.post img { display: block; max-width: 100%; height: auto; margin-top: .75rem; border-radius: .45rem; }
+.photo-detail { max-width: 42rem; }
+.post-form textarea, .post-form input { max-width: 100%; }

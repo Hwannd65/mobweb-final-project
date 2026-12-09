@@ -6,7 +6,8 @@ __pycache__/
 # C extensions
 *.so
 
-media/images/2026/
+private_media/images/*/
+staticfiles/
 
 # Distribution / packaging
 .Python

@@ -82,6 +82,8 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # SQLite takes the write lock before reading state in an atomic operation.
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE'},
     }
 }
 
@@ -123,8 +125,10 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media/"
+MEDIA_ROOT = BASE_DIR / "private_media"
+
+STUDYROOM_ALERT_REPEAT_SECONDS = int(os.environ.get('STUDYROOM_ALERT_REPEAT_SECONDS', '600'))
+STUDYROOM_ALLOW_UNREQUESTED_PHOTOS = os.environ.get('STUDYROOM_ALLOW_UNREQUESTED_PHOTOS', '1') == '1'
 
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [

@@ -1,13 +1,33 @@
 {% extends 'blog/base.html' %}
 
 {% block content %}
+<form method="get" class="date-filter">
+    <label for="photo-day">사진 날짜</label>
+    <input id="photo-day" type="date" name="day" value="{{ selected_day }}">
+    <button type="submit">조회</button>
+    {% if selected_day or date_invalid %}<a href="{% url 'post_list' %}">전체 날짜</a>{% endif %}
+</form>
+{% if date_invalid %}
+<p role="alert">사진 날짜를 확인해 주세요.</p>
+{% else %}
+<div class="photos">
     {% for post in posts %}
-    <div class="post">
-        <div class="date">
-            {{ post.published_date }}
-        </div>
-        <h1><a href="{% url 'post_detail' pk=post.pk %}">{{ post.title }}</a></h1>
-        <img src="{{ post.image.url }}" class="rounded intruder-image-list" alt="{{post.title}}">
-    </div>
+    <article class="post">
+        <a href="{% url 'post_detail' pk=post.pk %}">
+            <h2>{{ post.photo_label }} · 게시물 #{{ post.pk }}</h2>
+            {% if post.photoevidence %}
+            <p>촬영 {{ post.photoevidence.sample_at|date:"Y.m.d H:i:s" }}</p>
+            {% else %}
+            <p>등록 {{ post.published_date|date:"Y.m.d H:i:s" }}</p>
+            {% endif %}
+            {% if post.image %}
+            <img src="{% url 'post-image' post.pk %}" loading="lazy" alt="{{ post.photo_label }}">
+            {% endif %}
+        </a>
+    </article>
+    {% empty %}
+    <p>조회할 사진이 없습니다.</p>
     {% endfor %}
+</div>
+{% endif %}
 {% endblock %}

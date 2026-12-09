@@ -1,18 +1,15 @@
 {% extends 'blog/base.html' %}
 
 {% block content %}
-<div class="post">
-    {% if post.published_date %}
-    <div class="date">
-        {{ post.published_date }}
-    </div>
+<article class="post photo-detail">
+    <h1>{{ post.display_title }}</h1>
+    <p>게시물 #{{ post.pk }}</p>
+    {% if post.photoevidence %}
+    <p>촬영 시각 {{ post.photoevidence.sample_at|date:"Y.m.d H:i:s" }}</p>
     {% endif %}
-    {% if user.is_authenticated %}
-    <a class="btn btn-default" href="{% url 'post_edit' pk=post.pk %}">
-        <span class="glyphicon glyphicon-pencil"></span>
-    </a>
+    <p>사진 등록 시각 {{ post.published_date|default:post.created_date|date:"Y.m.d H:i:s" }}</p>
+    {% if post.image %}
+    <img src="{% url 'post-image' post.pk %}" alt="{{ post.photo_label }}">
     {% endif %}
-    <h1>{{ post.title }}</h1>
-    <p>{{ post.text|linebreaksbr }}</p>
-</div>
+</article>
 {% endblock %}

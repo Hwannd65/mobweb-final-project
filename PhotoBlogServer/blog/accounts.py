@@ -10,6 +10,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from .permissions import room_role
 
 User = get_user_model()
 
@@ -67,7 +68,11 @@ class CurrentUserView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response({'id': request.user.pk, 'username': request.user.username})
+        return Response({
+            'id': request.user.pk,
+            'username': request.user.username,
+            'role': room_role(request.user),
+        })
 
 
 class LogoutView(APIView):
