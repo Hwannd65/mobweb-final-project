@@ -7,6 +7,7 @@ import os
 import pathlib
 import time
 from datetime import datetime
+from threading import Lock
 
 import cv2
 import requests
@@ -18,16 +19,17 @@ class ChangeDetection:
     username = ""
     password = ""
     token = ""
-    title = ""
-    text = ""
 
     def __init__(self, names, host=None):
-        if host:
-            self.HOST = host.rstrip("/")
+        self.HOST = (host or self.HOST).rstrip("/")
         self.result_prev = [0 for i in range(len(names))]
         # Enter real credentials at runtime; never save or print them in source.
         self.username = os.environ.get("YOLO_USERNAME") or input("Django username: ")
         self.password = os.environ.get("YOLO_PASSWORD") or getpass.getpass("Django password: ")
+        self.token_lock = Lock()
+        self.login()
+
+    def login(self):
         res = requests.post(
             self.HOST + "/api-token-auth/",
             {"username": self.username, "password": self.password},
@@ -36,47 +38,61 @@ class ChangeDetection:
         res.raise_for_status()
         self.token = res.json()["token"]
 
-    def add(self, names, detected_current, save_dir, image):
-        self.title = ""
-        self.text = ""
-        change_flag = 0
-        i = 0
-        while i < len(self.result_prev):
-            if self.result_prev[i] == 0 and detected_current[i] == 1:
-                change_flag = 1
-                self.title = names[i]
-                self.text += names[i] + ", "
-            i += 1
-        self.result_prev = detected_current[:]
-        if change_flag == 1:
-            self.send(save_dir, image)
-
-    def send(self, save_dir, image):
-        now = datetime.now()
-        today = now
-        save_path = pathlib.Path(save_dir) / "detected" / str(today.year) / str(today.month) / str(today.day)
-        pathlib.Path(save_path).mkdir(parents=True, exist_ok=True)
-        full_path = save_path / "{0}-{1}-{2}-{3}.jpg".format(
-            today.hour, today.minute, today.second, today.microsecond
-        )
-        dst = cv2.resize(image, dsize=(320, 240), interpolation=cv2.INTER_AREA)
-        cv2.imwrite(str(full_path), dst)
-        # This Django server uses DRF TokenAuthentication rather than JWT.
-        headers = {"Authorization": "Token " + self.token, "Accept": "application/json"}
-        data = {
-            "title": self.title,
-            "text": self.text,
-            "created_date": now,
-            "published_date": now,
-        }
-        with full_path.open("rb") as image_file:
-            file = {"image": image_file}
-            res = requests.post(
-                self.HOST + "/api_root/Post/", data=data, files=file, headers=headers, timeout=(3, 10)
+    def authenticated_post(self, path, *, timeout, refresh=False, **kwargs):
+        def post(token):
+            return requests.post(
+                self.HOST + path, headers={"Authorization": "Token " + token, "Accept": "application/json"},
+                timeout=timeout, **kwargs,
             )
-        res.raise_for_status()
-        print(res)
-        print(f"Django post created: id={res.json()['id']}, classes={self.text}, image={full_path}")
+
+        token = self.token
+        response = post(token)
+        if refresh and response.status_code == 401:
+            with self.token_lock:
+                if self.token == token:
+                    self.login()
+            response = post(self.token)
+        response.raise_for_status()
+        return response.json()
+
+    @staticmethod
+    def encode_jpeg(image):
+        resized = cv2.resize(image, dsize=(320, 240), interpolation=cv2.INTER_AREA)
+        ok, encoded = cv2.imencode(".jpg", resized)
+        if not ok:
+            raise OSError("Could not encode JPEG")
+        return encoded.tobytes()
+
+    @staticmethod
+    def appeared(names, previous, current):
+        return [names[i] for i, present in enumerate(current) if present and not previous[i]]
+
+    def add(self, names, detected_current, save_dir, image):
+        appeared = self.appeared(names, self.result_prev, detected_current)
+        self.result_prev = detected_current[:]
+        if appeared:
+            title = appeared[-1]
+            tag = os.environ.get("STUDYROOM_POST_TAG")
+            if tag:
+                title = f"[{tag}] {title}"
+            return self.send(save_dir, image, title=title, text=", ".join(appeared) + ", ")
+
+    def send(self, save_dir, image, *, title, text):
+        now = datetime.now()
+        save_path = pathlib.Path(save_dir) / "detected" / str(now.year) / str(now.month) / str(now.day)
+        pathlib.Path(save_path).mkdir(parents=True, exist_ok=True)
+        full_path = save_path / f"{now:%H-%M-%S-%f}.jpg"
+        full_path.write_bytes(self.encode_jpeg(image))
+        with full_path.open("rb") as image_file:
+            post_id = self.publish_jpeg(full_path.name, image_file, {"title": title, "text": text})
+        print(f"Django post created: id={post_id}, classes={text}, image={full_path}", flush=True)
+        return post_id
+
+    def publish_jpeg(self, filename, jpeg, fields, *, timeout=(3, 10), refresh=False):
+        return self.authenticated_post(
+            "/api_root/Post/", data=fields, files={"image": (filename, jpeg, "image/jpeg")},
+            timeout=timeout, refresh=refresh,
+        )["id"]
 
 
 class StablePresence:

@@ -7,10 +7,11 @@ import math
 import os
 import random
 import time
+from datetime import datetime, timezone
 from itertools import repeat
 from multiprocessing.pool import Pool, ThreadPool
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 from urllib.parse import urlparse
 
 import numpy as np
@@ -371,6 +372,88 @@ class LoadImages:
         return self.nf  # number of files
 
 
+def prepare_stream_batch(frames, img_size, stride, auto):
+    batch = np.stack([letterbox(frame, img_size, stride=stride, auto=auto)[0] for frame in frames])
+    return np.ascontiguousarray(batch[..., ::-1].transpose((0, 3, 1, 2)))
+
+
+class LoadRoomCamera:
+    """Sample a single webcam's most recent successful read, independently of camera stalls."""
+
+    mode = "stream"
+    interval = 1.0
+
+    def __init__(self, source, img_size, stride, auto):
+        self.source = source
+        self.img_size = img_size
+        self.stride = stride
+        self.auto = auto
+        self.count = 0
+        self.captured_at = None
+        self.read_at = None
+        self.latest = None
+        self.last_read_at = -float("inf")
+        self.stop = Event()
+        self.thread = Thread(target=self.capture, name="study-room-camera", daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        self.next_sample_at = time.monotonic() + self.interval
+        return self
+
+    def __exit__(self, *_):
+        self.stop.set()
+        self.thread.join(timeout=2)
+
+    def capture(self):
+        while not self.stop.is_set():
+            camera = cv2.VideoCapture()
+            try:
+                if camera.open(self.source):
+                    self.read_frames(camera)
+            except cv2.error as error:
+                LOGGER.warning(f"Study room camera {self.source}: {error}")
+            finally:
+                self.latest = None
+                camera.release()
+            self.stop.wait(self.interval)
+
+    def read_frames(self, camera):
+        last_success = time.monotonic()
+        while not self.stop.is_set():
+            ok, frame = camera.read()
+            read_at = time.monotonic()
+            if ok and frame is not None and frame.size:
+                self.latest = (datetime.now(timezone.utc), read_at, frame)
+                last_success = read_at
+            else:
+                self.latest = None
+                if read_at - last_success >= 3.0:
+                    LOGGER.warning(f"Study room camera {self.source}: reopening after failed reads")
+                    return
+                self.stop.wait(0.1)
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.stop.wait(max(0, self.next_sample_at - time.monotonic())):
+            raise StopIteration
+        now = time.monotonic()
+        self.next_sample_at = now + self.interval
+        self.count += 1
+        path = [str(self.source)]
+        latest = self.latest
+        if latest is None or latest[1] <= self.last_read_at or now - latest[1] >= self.interval:
+            self.captured_at = self.read_at = None
+            return path, None, None, None, ""
+        self.captured_at, self.read_at, frame = latest
+        self.last_read_at = self.read_at
+        images = [frame]
+        batch = prepare_stream_batch(images, self.img_size, self.stride, self.auto)
+        return path, batch, images, None, ""
+
+
 class LoadStreams:
     """Loads and processes video streams for YOLOv5, supporting various sources including YouTube and IP cameras."""
 
@@ -455,9 +538,7 @@ class LoadStreams:
         if self.transforms:
             im = np.stack([self.transforms(x) for x in im0])  # transforms
         else:
-            im = np.stack([letterbox(x, self.img_size, stride=self.stride, auto=self.auto)[0] for x in im0])  # resize
-            im = im[..., ::-1].transpose((0, 3, 1, 2))  # BGR to RGB, BHWC to BCHW
-            im = np.ascontiguousarray(im)  # contiguous
+            im = prepare_stream_batch(im0, self.img_size, self.stride, self.auto)
 
         return self.sources, im, im0, None, ""
 

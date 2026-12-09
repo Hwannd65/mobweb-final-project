@@ -98,7 +98,7 @@ class ChangeDetectionTests(unittest.TestCase):
         images = list(Path(self.directory.name).rglob("*.jpg"))
         self.assertEqual(len(images), 1)
         self.assertEqual(cv2.imread(str(images[0])).shape[:2], (240, 320))
-        self.assertTrue(self.post.call_args.kwargs["files"]["image"].closed)
+        self.assertTrue(self.post.call_args.kwargs["files"]["image"][1].closed)
 
     def test_existing_class_does_not_hide_a_new_class(self):
         self.add([1, 0])
