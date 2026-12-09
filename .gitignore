@@ -1,0 +1,32 @@
+# Local environments, credentials, and generated files
+.DS_Store
+.idea/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+.django-secret-key
+*.log
+*.sqlite3*
+*.apk
+*.aab
+
+# Retain the application placeholder, but keep captured photos local.
+/PhotoBlogServer/private_media/*
+!/PhotoBlogServer/private_media/images/
+/PhotoBlogServer/private_media/images/*
+!/PhotoBlogServer/private_media/images/default_error.png
+
+# Keep submission documents, recordings, and evaluator access details separate.
+/*.pptx
+/*.xlsx
+/*.mp4
+/*.mov
+/url.txt
