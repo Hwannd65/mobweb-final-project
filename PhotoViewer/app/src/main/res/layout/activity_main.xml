@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
@@ -14,6 +15,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
         <LinearLayout
+            android:id="@+id/account_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
@@ -34,107 +36,62 @@
                 android:layout_height="wrap_content"
                 android:minHeight="48dp"
                 android:text="@string/login" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_logout"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:minHeight="48dp"
+                android:text="@string/logout"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/room_open_alerts"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/room_alerts"
+                android:visibility="gone"
+                app:srcCompat="@drawable/ic_notifications"
+                app:tint="?attr/colorOnSurface" />
         </LinearLayout>
 
-        <LinearLayout
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/room_alerts_header"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:visibility="gone"
+            app:navigationContentDescription="@string/room_alerts_back"
+            app:navigationIcon="?attr/homeAsUpIndicator"
+            app:title="@string/room_alerts" />
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/room_tabs"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="16dp">
+            android:visibility="gone"
+            app:tabMode="fixed"
+            app:tabGravity="fill" />
 
-            <Button
-                android:id="@+id/btn_load"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:minHeight="48dp"
-                android:text="@string/sync_images" />
+        <include
+            android:id="@+id/room_panel"
+            layout="@layout/view_room_panel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="gone" />
 
-            <Button
-                android:id="@+id/btn_save"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_weight="1"
-                android:minHeight="48dp"
-                android:text="@string/upload_image" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical"
-            android:paddingStart="16dp" android:paddingEnd="16dp">
-            <Spinner android:id="@+id/sort_order"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
-                android:entries="@array/sort_orders" android:contentDescription="@string/sort_order" />
-            <Button android:id="@+id/btn_sort"
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:text="@string/sort_apply" />
-        </LinearLayout>
 
         <TextView
             android:id="@+id/textView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginEnd="16dp"
-            android:layout_marginBottom="8dp"
+            android:layout_margin="16dp"
             android:accessibilityLiveRegion="polite"
             android:text="@string/sync_hint"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/unread_photo_count"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:paddingStart="16dp" android:paddingEnd="16dp"
-            android:accessibilityLiveRegion="polite"
-            android:text="@string/review_sync_hint" android:textSize="14sp" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recyclerView"
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:clipToPadding="false"
-            android:padding="8dp"
-            tools:listitem="@layout/item_image" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/search_panel"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingBottom="4dp"
-        android:background="?attr/colorSurface">
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:gravity="center_vertical"
-            android:paddingStart="16dp" android:paddingTop="8dp" android:paddingEnd="16dp">
-            <Spinner
-                android:id="@+id/search_field"
-                android:layout_width="128dp" android:layout_height="48dp"
-                android:entries="@array/search_fields" android:contentDescription="@string/search_target" />
-            <EditText
-                android:id="@+id/search_keyword"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:minHeight="48dp" android:hint="@string/search_hint"
-                android:inputType="text" android:singleLine="true" android:imeOptions="actionSearch|flagNoExtractUi"
-                android:importantForAutofill="no" android:maxLength="200" />
-        </LinearLayout>
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="horizontal" android:paddingStart="16dp" android:paddingEnd="16dp">
-            <Button android:id="@+id/btn_search"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:text="@string/search" />
-            <Button android:id="@+id/btn_search_clear"
-                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-                android:layout_marginStart="8dp" android:text="@string/search_clear" />
-        </LinearLayout>
-
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
     </LinearLayout>
 </LinearLayout>

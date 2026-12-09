@@ -1,6 +1,5 @@
 package com.example.photoviewer;
 
-import android.content.Context;
 import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -11,8 +10,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
-import java.io.BufferedOutputStream;
-import java.io.FileInputStream;
 import java.io.OutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -21,12 +18,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
-// ch05 pp. 21-22: API GET -> JSON array -> image URL GET -> Bitmap list.
 // Called from a worker thread, never directly from the screen's main thread.
 public final class PhotoBlogClient {
     private static final String TAG = "PhotoBlogClient";
@@ -41,24 +33,11 @@ public final class PhotoBlogClient {
         if (sessionListener != null) sessionListener.changed("");
     }
 
-    public JSONObject register(String username, String password, String confirmation)
-            throws IOException, JSONException {
-        JSONObject data = new JSONObject();
-        data.put("username", username);
-        data.put("password", password);
-        data.put("password_confirm", confirmation);
-        return new JSONObject(accountRequest("POST", "/api/register/", data, null,
-                HttpURLConnection.HTTP_CREATED));
-    }
-
     private static final class Session {
         final String token;
-        final int userId;
         final String username;
-
-        Session(String token, int userId, String username) {
+        Session(String token, String username) {
             this.token = token;
-            this.userId = userId;
             this.username = username;
         }
     }
@@ -86,7 +65,8 @@ public final class PhotoBlogClient {
         int userId = user.getInt("id");
         String name = user.getString("username");
         if (userId <= 0 || name.isEmpty()) throw new JSONException("Invalid user response");
-        session = new Session(token, userId, name);
+        if (!"admin".equals(user.getString("role"))) throw new ApiException(403, "{}");
+        session = new Session(token, name);
         if (sessionListener != null) sessionListener.changed(name);
     }
 
@@ -136,143 +116,37 @@ public final class PhotoBlogClient {
     }
 
     public PhotoBlogClient(String siteUrl) {
-        this.siteUrl = siteUrl;
+        this.siteUrl = siteUrl.replaceFirst("/+$", "");
     }
 
-    public List<Bitmap> downloadImages() throws IOException, JSONException {
-        List<Bitmap> images = new ArrayList<>();
-        for (PhotoPost post : downloadPosts("", "title")) {
-            if (post.image != null) images.add(post.image);
-        }
-        return images;
+    JSONArray getBagRecords() throws IOException, JSONException {
+        return new JSONArray(getRoomJson("/api/admin/bag-records/"));
     }
 
-    public List<PhotoPost> downloadPosts(String keyword, String field) throws IOException, JSONException {
-        return loadPosts(keyword, field, null);
+    JSONArray getAlerts() throws IOException, JSONException {
+        return new JSONArray(getRoomJson("/api/me/alerts/"));
     }
 
-    public List<PhotoPost> downloadPosts(String keyword, String field, String sort) throws IOException, JSONException {
-        if (!java.util.Arrays.asList("newest", "oldest", "recommendations", "comments").contains(sort)) {
-            throw new IOException("지원하지 않는 정렬 방식입니다.");
-        }
-        return loadPosts(keyword, field, sort);
+    JSONObject getPostDetails(int postId) throws IOException, JSONException {
+        return new JSONObject(getRoomJson("/api_root/Post/" + postId + "/"));
     }
 
-    private List<PhotoPost> loadPosts(String keyword, String field, String sort) throws IOException, JSONException {
-        Uri.Builder url = Uri.parse(siteUrl + "/api_root/Post/").buildUpon();
-        if (!keyword.trim().isEmpty()) {
-            url.appendQueryParameter("search", keyword.trim());
-            url.appendQueryParameter("search_field", field);
-        }
-        if (sort != null) url.appendQueryParameter("sort", sort);
-        JSONArray posts = new JSONArray(getJson(new URL(url.build().toString()), !keyword.trim().isEmpty(), sort));
-        List<PhotoPost> results = new ArrayList<>();
-        for (int index = 0; index < posts.length(); index++) {
-            if (Thread.currentThread().isInterrupted()) throw new IOException("다운로드가 중단되었습니다.");
-            JSONObject post = posts.getJSONObject(index);
-            String imageUrl = post.optString("image", "");
-            Bitmap image = imageUrl.isEmpty() || "null".equals(imageUrl)
-                    ? null : getImage(new URL(imageUrl));
-            int authorId = post.optInt("author", 0);
-            results.add(new PhotoPost(post.optInt("id", 0), authorId,
-                    post.optString("author_username", "작성자 #" + authorId),
-                    post.getString("title"), post.optString("text", ""), image,
-                    post.optInt("recommendation_count", 0), post.optBoolean("is_recommended", false),
-                    post.optInt("id", 0) > 0 && post.has("recommendation_count") && post.has("is_recommended"),
-                    post.optInt("comment_count", 0), post.optInt("id", 0) > 0 && post.has("comment_count")));
-        }
-        return results;
-    }
-
-    public List<PhotoComment> getComments(int postId) throws IOException, JSONException {
-        JSONArray data = new JSONArray(getJson(new URL(siteUrl + "/api_root/Post/" + postId + "/comments/"), false));
-        List<PhotoComment> comments = new ArrayList<>();
-        for (int i = 0; i < data.length(); i++) comments.add(new PhotoComment(data.getJSONObject(i)));
-        return comments;
-    }
-
-    public JSONObject createComment(int postId, String text) throws IOException, JSONException {
+    private String getRoomJson(String path) throws IOException {
         Session current = session;
         if (current == null) throw new ApiException(401, "{}");
-        JSONObject body = new JSONObject();
-        body.put("text", text);
         try {
-            return new JSONObject(accountRequest("POST", "/api_root/Post/" + postId + "/comments/",
-                    body, current.token, HttpURLConnection.HTTP_CREATED));
+            return accountRequest("GET", path, null, current.token, HttpURLConnection.HTTP_OK);
         } catch (ApiException error) {
-            if (error.getStatus() == HttpURLConnection.HTTP_UNAUTHORIZED) clearSession();
+            clearIfAccessLost(current, error);
             throw error;
         }
     }
 
-    public void deleteComment(int postId, int commentId) throws IOException {
-        Session current = session;
-        if (current == null) throw new ApiException(401, "{}");
-        try {
-            accountRequest("DELETE", "/api_root/Post/" + postId + "/comments/" + commentId + "/",
-                    null, current.token, HttpURLConnection.HTTP_NO_CONTENT);
-        } catch (ApiException error) {
-            if (error.getStatus() == HttpURLConnection.HTTP_UNAUTHORIZED) clearSession();
-            throw error;
-        }
-    }
-
-    public JSONObject setRecommendation(int postId, boolean recommended) throws IOException, JSONException {
-        Session current = session;
-        if (current == null) throw new ApiException(401, "{}");
-        if (postId <= 0) throw new IOException("서버의 추천 기능 업데이트가 필요합니다.");
-        try {
-            return new JSONObject(accountRequest(recommended ? "PUT" : "DELETE",
-                    "/api_root/Post/" + postId + "/recommendation/",
-                    recommended ? new JSONObject() : null, current.token, HttpURLConnection.HTTP_OK));
-        } catch (ApiException error) {
-            if (error.getStatus() == HttpURLConnection.HTTP_UNAUTHORIZED) clearSession();
-            throw error;
-        }
-    }
-
-    public JSONObject uploadPost(Context context, Uri imageUri,
-                                 String title, String text) throws IOException, JSONException {
-        Session current = session;
-        if (current == null) throw new ApiException(401, "{}");
-        Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("title", title);
-        fields.put("text", text);
-        // The server supplies the author and timestamps from the authenticated request.
-
-        // A cache file gives an exact Content-Length without holding the entire image in RAM.
-        try (MultipartBody body = MultipartBody.create(context, imageUri, fields)) {
-            HttpURLConnection connection =
-                    (HttpURLConnection) new URL(siteUrl + "/api_root/Post/").openConnection();
-            try {
-                connection.setRequestMethod("POST");
-                connection.setInstanceFollowRedirects(false);
-                connection.setRequestProperty("Authorization", "Token " + current.token);
-                connection.setDoOutput(true);
-                connection.setRequestProperty("Accept", "application/json");
-                connection.setRequestProperty("Content-Type",
-                        "multipart/form-data; boundary=" + body.boundary);
-                connection.setConnectTimeout(3000);
-                connection.setReadTimeout(10000);
-                connection.setUseCaches(false);
-                connection.setFixedLengthStreamingMode(body.file.length());
-                try (InputStream input = new FileInputStream(body.file);
-                     OutputStream output = new BufferedOutputStream(connection.getOutputStream())) {
-                    MultipartBody.copy(input, output);
-                }
-                int status = connection.getResponseCode();
-                Log.d(TAG, "POST /api_root/Post/ -> HTTP " + status);
-                String responseBody = readBody(status >= 400
-                        ? connection.getErrorStream() : connection.getInputStream());
-                if (status == HttpURLConnection.HTTP_UNAUTHORIZED) clearSession();
-                if (status != HttpURLConnection.HTTP_CREATED) {
-                    throw new ApiException(status, responseBody);
-                }
-                return new JSONObject(responseBody);
-            } finally {
-                connection.disconnect();
-            }
-        }
+    JSONArray getRoomPhotos(String day) throws IOException, JSONException {
+        Uri.Builder path = Uri.parse("/api_root/Post/").buildUpon()
+                .appendQueryParameter("sort", "photo_date");
+        if (!day.isEmpty()) path.appendQueryParameter("day", day);
+        return new JSONArray(getRoomJson(path.build().toString()));
     }
 
     private static String readBody(InputStream input) throws IOException {
@@ -311,7 +185,7 @@ public final class PhotoBlogClient {
         connection.setConnectTimeout(3000);
         connection.setReadTimeout(5000);
         connection.setUseCaches(false);
-        // Public reads and image downloads do not need credentials. Never send tokens to image URLs.
+        connection.setInstanceFollowRedirects(false);
         return connection;
     }
 
@@ -323,48 +197,17 @@ public final class PhotoBlogClient {
         Log.d(TAG, "GET " + url.getProtocol() + "://" + url.getAuthority()
                 + url.getPath() + " -> HTTP " + status);
         if (status != HttpURLConnection.HTTP_OK) {
-            throw new IOException("서버 응답 HTTP " + status);
+            throw new ApiException(status, "{}");
         }
     }
 
-    private String getJson(URL url, boolean requiresSearch) throws IOException {
-        return getJson(url, requiresSearch, null);
-    }
-
-    private String getJson(URL url, boolean requiresSearch, String requestedSort) throws IOException {
-        HttpURLConnection connection = openGet(url, "application/json");
-        try {
-            // Only the API JSON request receives credentials; image URL GETs stay anonymous.
-            Session current = session;
-            if (current != null) connection.setRequestProperty("Authorization", "Token " + current.token);
-            if (connection.getResponseCode() == HttpURLConnection.HTTP_UNAUTHORIZED) {
-                clearSession();
-                throw new ApiException(401, "{}");
-            }
-            requireOk(connection);
-            if (requiresSearch && !"1".equals(connection.getHeaderField("X-PhotoBlog-Search"))) {
-                throw new IOException("서버의 검색 기능 업데이트가 필요합니다.");
-            }
-            if (requestedSort != null && !requestedSort.equals(connection.getHeaderField("X-PhotoBlog-Sort"))) {
-                throw new IOException("서버의 정렬 기능 업데이트가 필요합니다.");
-            }
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    connection.getInputStream(), StandardCharsets.UTF_8))) {
-                StringBuilder body = new StringBuilder();
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    body.append(line);
-                }
-                return body.toString();
-            }
-        } finally {
-            connection.disconnect();
-        }
-    }
-
-    private Bitmap getImage(URL url) throws IOException {
+    public Bitmap downloadPostImage(int postId) throws IOException {
+        Session current = session;
+        if (current == null) throw new ApiException(401, "{}");
+        URL url = new URL(siteUrl + "/api_root/Post/" + postId + "/image/");
         HttpURLConnection connection = openGet(url, "image/*");
         try {
+            connection.setRequestProperty("Authorization", "Token " + current.token);
             requireOk(connection);
             try (InputStream input = connection.getInputStream()) {
                 Bitmap bitmap = BitmapFactory.decodeStream(input);
@@ -373,8 +216,19 @@ public final class PhotoBlogClient {
                 }
                 return bitmap;
             }
+        } catch (ApiException error) {
+            clearIfAccessLost(current, error);
+            throw error;
         } finally {
             connection.disconnect();
+        }
+    }
+
+    private void clearIfAccessLost(Session current, ApiException error) {
+        int status = error.getStatus();
+        if (session == current && (status == HttpURLConnection.HTTP_UNAUTHORIZED
+                || status == HttpURLConnection.HTTP_FORBIDDEN)) {
+            clearSession();
         }
     }
 }

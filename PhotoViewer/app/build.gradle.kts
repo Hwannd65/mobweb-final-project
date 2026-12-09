@@ -13,7 +13,7 @@ android {
         val serverUrl = providers.gradleProperty("photoBlogUrl")
             .orElse("http://10.0.2.2:8000").get()
         buildConfigField("String", "PHOTO_BLOG_URL", "\"$serverUrl\"")
-        applicationId = "com.example.photoviewer.evaluation02"
+        applicationId = "com.example.photoviewer.studyroom"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -37,6 +37,7 @@ android {
 
 dependencies {
     implementation(libs.recyclerview)
+    implementation(libs.swiperefreshlayout)
     implementation(libs.activity.ktx)
     implementation(libs.appcompat)
     implementation(libs.constraintlayout)

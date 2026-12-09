@@ -29,11 +29,6 @@
             android:singleLine="true"
             android:importantForAutofill="no"
             android:saveEnabled="false" />
-        <Button
-            android:id="@+id/btn_register"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/register" />
         <TextView
             android:id="@+id/login_feedback"
             android:layout_width="match_parent"
